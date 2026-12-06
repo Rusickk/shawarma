@@ -1,10 +1,14 @@
 import { CheckCircle, Clock, Fire, Moped, Package, ShoppingBag } from '@phosphor-icons/react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { PmrRubleIcon } from '../components/PmrRubleIcon';
-import { useStore } from '../context/StoreContext';
+import { ErrorState } from '../components/StateViews';
 import { useBackButton } from '../hooks/useBackButton';
+import { usePolling } from '../hooks/usePolling';
+import { fetchOrderById, patchOrderStatus } from '../lib/api';
 import { getStatusLabel, STATUS_FLOW } from '../lib/status';
-import type { DeliveryType, OrderStatus } from '../types';
+import { showAppAlert } from '../lib/telegram';
+import type { ApiOrder, DeliveryType, OrderStatus } from '../types';
 
 function renderStepIcon(status: OrderStatus, deliveryType: DeliveryType, active: boolean) {
   const weight = active ? 'fill' : 'regular';
@@ -29,21 +33,74 @@ function renderStepIcon(status: OrderStatus, deliveryType: DeliveryType, active:
 export function OrderDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { orders, updateOrderStatus } = useStore();
   const { showBrowserBack, goBack } = useBackButton('/orders');
 
-  const order = orders.find((o) => o.id === id);
+  const orderId = Number(id);
+  const [order, setOrder] = useState<ApiOrder | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
-  if (!order) {
+  const loadOrder = useCallback(
+    async (silent = false) => {
+      if (!Number.isInteger(orderId) || orderId <= 0) {
+        setError('Неверный номер заказа');
+        setLoading(false);
+        return;
+      }
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+      }
+      try {
+        const res = await fetchOrderById(orderId);
+        setOrder(res.order);
+        setError(null);
+      } catch (err) {
+        if (!silent) {
+          setError(err instanceof Error ? err.message : 'Не удалось загрузить заказ');
+        }
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [orderId]
+  );
+
+  useEffect(() => {
+    void loadOrder(false);
+  }, [loadOrder]);
+
+  const shouldPoll = Boolean(order && order.status !== 'done' && order.status !== 'cancelled');
+  usePolling(() => loadOrder(true), shouldPoll ? 5000 : null);
+
+  async function handleCancel() {
+    if (!order || cancelling) return;
+    setCancelling(true);
+    try {
+      const res = await patchOrderStatus(order.id, 'cancelled');
+      setOrder(res.order);
+    } catch (err) {
+      showAppAlert(err instanceof Error ? err.message : 'Не удалось отменить заказ');
+    } finally {
+      setCancelling(false);
+    }
+  }
+
+  if (loading) {
+    return <div className="empty-state">Загрузка заказа…</div>;
+  }
+
+  if (error || !order) {
     return (
-      <div className="empty-state">
-        Заказ не найден
-        <div style={{ marginTop: 12 }}>
+      <>
+        <ErrorState message={error || 'Заказ не найден'} onRetry={() => void loadOrder(false)} />
+        <div style={{ padding: '0 16px' }}>
           <button type="button" className="tg-btn secondary" onClick={() => navigate('/orders')}>
             К списку заказов
           </button>
         </div>
-      </div>
+      </>
     );
   }
 
@@ -107,15 +164,13 @@ export function OrderDetailPage() {
           <div key={idx} className="tg-cell">
             <div className="tg-cell-main">
               <div className="tg-cell-title">
-                {item.name} ({item.sizeLabel}) ×{item.quantity}
+                {item.name} ×{item.qty}
               </div>
-              {item.sauces.length > 0 && (
-                <div className="tg-cell-sub">{item.sauces.join(', ')}</div>
-              )}
+              {item.optionsText && <div className="tg-cell-sub">{item.optionsText}</div>}
             </div>
             <div className="tg-cell-right">
               <span className="tg-price">
-                {item.unitPrice * item.quantity}
+                {item.price * item.qty}
                 <PmrRubleIcon />
               </span>
             </div>
@@ -167,9 +222,10 @@ export function OrderDetailPage() {
           <button
             type="button"
             className="tg-btn danger"
-            onClick={() => updateOrderStatus(order.id, 'cancelled')}
+            disabled={cancelling}
+            onClick={handleCancel}
           >
-            Отменить заказ
+            {cancelling ? 'Отмена…' : 'Отменить заказ'}
           </button>
         </div>
       )}

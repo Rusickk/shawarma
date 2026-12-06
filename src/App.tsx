@@ -1,6 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { BottomNav } from './components/BottomNav';
-import { StoreProvider } from './context/StoreContext';
+import { StoreProvider, useStore } from './context/StoreContext';
 import { AdminPage } from './pages/AdminPage';
 import { CartPage } from './pages/CartPage';
 import { ItemPage } from './pages/ItemPage';
@@ -10,6 +10,8 @@ import { OrdersPage } from './pages/OrdersPage';
 
 function AnimatedRoutes() {
   const location = useLocation();
+  const { user } = useStore();
+
   return (
     <div key={location.pathname} className="page-enter">
       <Routes location={location}>
@@ -18,8 +20,12 @@ function AnimatedRoutes() {
         <Route path="/cart" element={<CartPage />} />
         <Route path="/orders" element={<OrdersPage />} />
         <Route path="/orders/:id" element={<OrderDetailPage />} />
-        <Route path="/admin" element={<AdminPage />} />
-        <Route path="/admin/menu" element={<AdminPage />} />
+        {user?.isAdmin && (
+          <>
+            <Route path="/admin" element={<AdminPage />} />
+            <Route path="/admin/menu" element={<AdminPage />} />
+          </>
+        )}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>

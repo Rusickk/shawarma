@@ -1,43 +1,48 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { INITIAL_MENU_ITEMS, SAUCES, SIZES } from '../data/menu';
-import { applyTheme, getInitialTheme, getTelegramUser, hapticImpact, hapticSuccess, type ThemeMode } from '../lib/telegram';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import { resolveItemImage, SAUCES, SIZES } from '../data/menu';
+import { fetchMe, fetchMenu } from '../lib/api';
+import {
+  applyTheme,
+  getInitialTheme,
+  hapticImpact,
+  type ThemeMode,
+} from '../lib/telegram';
 import type {
-  DeliveryType,
+  ApiCategory,
+  ApiUser,
   MenuItem,
-  Order,
-  OrderStatus,
   ResolvedCartItem,
   StoredCartEntry,
 } from '../types';
 
-const CART_STORAGE_KEY = 'shawarma_cart_v1';
-const ORDERS_STORAGE_KEY = 'shawarma_orders_v1';
+const CART_STORAGE_KEY = 'shawarma_cart_v2';
 
 interface StoreContextValue {
   theme: ThemeMode;
   toggleTheme: () => void;
+  user: ApiUser | null;
+  authLoading: boolean;
+  authError: string | null;
+  retryAuth: () => void;
+  categories: ApiCategory[];
   menu: MenuItem[];
-  categories: string[];
+  menuLoading: boolean;
+  menuError: string | null;
+  reloadMenu: () => Promise<void>;
   cart: ResolvedCartItem[];
   cartCount: number;
   cartTotal: number;
-  orders: Order[];
-  addToCart: (itemId: string, sizeId: string, sauceIds: string[]) => void;
+  addToCart: (itemId: number, sizeId: string, sauceIds: string[]) => void;
   updateQty: (key: string, delta: number) => void;
-  placeOrder: (params: {
-    deliveryType: DeliveryType;
-    address: string;
-    phone: string;
-    comment: string;
-  }) => Order;
-  updateOrderStatus: (orderId: string, status: OrderStatus) => void;
-  toggleItemStock: (itemId: string) => void;
-  toggleItemHidden: (itemId: string) => void;
-  updateItemPrice: (itemId: string, price: number) => void;
-  addMenuItem: (item: Omit<MenuItem, 'id' | 'inStock' | 'isHidden'>) => void;
-  updateMenuItem: (itemId: string, patch: Partial<MenuItem>) => void;
-  addCategory: (name: string) => void;
-  removeCategory: (name: string) => void;
+  clearCart: () => void;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -53,31 +58,83 @@ function loadStoredCart(): StoredCartEntry[] {
   }
 }
 
-function loadStoredOrders(): Order[] {
-  try {
-    const raw = localStorage.getItem(ORDERS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
-  const [menu, setMenu] = useState<MenuItem[]>(INITIAL_MENU_ITEMS);
-  const [categories, setCategories] = useState<string[]>(['Шаверма', 'Напитки']);
+  const [user, setUser] = useState<ApiUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const [categories, setCategories] = useState<ApiCategory[]>([]);
+  const [menu, setMenu] = useState<MenuItem[]>([]);
+  const [menuLoading, setMenuLoading] = useState(true);
+  const [menuError, setMenuError] = useState<string | null>(null);
+
   const [storedCart, setStoredCart] = useState<StoredCartEntry[]>(loadStoredCart);
-  const [orders, setOrders] = useState<Order[]>(loadStoredOrders);
 
   useEffect(() => {
     localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(storedCart));
   }, [storedCart]);
 
+  const loadAuthAndMenu = useCallback(async () => {
+    setAuthLoading(true);
+    setAuthError(null);
+    setMenuLoading(true);
+    setMenuError(null);
+    try {
+      const meRes = await fetchMe();
+      setUser(meRes.user);
+      setAuthLoading(false);
+
+      const menuRes = await fetchMenu(false);
+      setCategories(menuRes.categories);
+      setMenu(
+        menuRes.items.map((item) => ({
+          ...item,
+          image: resolveItemImage(item.slug, item.photoUrl),
+        }))
+      );
+      setMenuLoading(false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Не удалось подключиться к серверу';
+      setAuthLoading(false);
+      setMenuLoading(false);
+      setAuthError(msg);
+      setMenuError(msg);
+    }
+  }, []);
+
+  const reloadMenu = useCallback(async () => {
+    setMenuLoading(true);
+    setMenuError(null);
+    try {
+      const menuRes = await fetchMenu(false);
+      setCategories(menuRes.categories);
+      setMenu(
+        menuRes.items.map((item) => ({
+          ...item,
+          image: resolveItemImage(item.slug, item.photoUrl),
+        }))
+      );
+    } catch (err) {
+      setMenuError(err instanceof Error ? err.message : 'Не удалось загрузить меню');
+    } finally {
+      setMenuLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
-  }, [orders]);
+    void loadAuthAndMenu();
+  }, [loadAuthAndMenu]);
+
+  // Remove cart entries for items that no longer exist in fresh menu
+  useEffect(() => {
+    if (menuLoading || menuError || menu.length === 0) return;
+    const validIds = new Set(menu.map((m) => m.id));
+    setStoredCart((prev) => {
+      const filtered = prev.filter((c) => validIds.has(c.itemId));
+      return filtered.length === prev.length ? prev : filtered;
+    });
+  }, [menu, menuLoading, menuError]);
 
   const toggleTheme = () => {
     setTheme((prev) => {
@@ -92,10 +149,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     for (const entry of storedCart) {
       const item = menu.find((m) => m.id === entry.itemId && !m.isHidden);
       if (!item) continue;
-      const size = SIZES.find((s) => s.id === entry.sizeId) ?? SIZES[0];
-      const sauces = SAUCES.filter((s) => entry.sauceIds.includes(s.id));
+      const isShawarma = item.categoryName === 'Шаверма';
+      const isClassic = item.slug === 'classic';
+      const size = isShawarma
+        ? (SIZES.find((s) => s.id === entry.sizeId) ?? SIZES[0])
+        : SIZES[0];
+      const sauces = isClassic
+        ? SAUCES.filter((s) => entry.sauceIds.includes(s.id))
+        : [];
       const saucesSum = sauces.reduce((sum, s) => sum + s.price, 0);
-      const unitPrice = item.basePrice + size.priceDelta + saucesSum;
+      const unitPrice = item.price + (isShawarma ? size.priceDelta : 0) + saucesSum;
       resolved.push({
         key: entry.key,
         item,
@@ -114,7 +177,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [cart]
   );
 
-  function addToCart(itemId: string, sizeId: string, sauceIds: string[]) {
+  function addToCart(itemId: number, sizeId: string, sauceIds: string[]) {
     const sortedSauces = [...sauceIds].sort();
     const key = `${itemId}-${sizeId}-${sortedSauces.join(',')}`;
     hapticImpact('light');
@@ -136,83 +199,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  function placeOrder(params: {
-    deliveryType: DeliveryType;
-    address: string;
-    phone: string;
-    comment: string;
-  }): Order {
-    const user = getTelegramUser();
-    const newOrder: Order = {
-      id: String(Math.floor(1000 + Math.random() * 9000)),
-      items: cart.map((c) => ({
-        name: c.item.name,
-        sizeLabel: c.size.label,
-        sauces: c.sauces.map((s) => s.label),
-        quantity: c.quantity,
-        unitPrice: c.unitPrice,
-      })),
-      total: cartTotal,
-      status: 'new',
-      deliveryType: params.deliveryType,
-      address: params.deliveryType === 'delivery' ? params.address.trim() : '',
-      phone: params.phone.trim(),
-      comment: params.comment.trim(),
-      customerName: user.first_name,
-      createdAt: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
-    };
-    setOrders((prev) => [newOrder, ...prev]);
+  function clearCart() {
     setStoredCart([]);
-    hapticSuccess();
-    return newOrder;
-  }
-
-  function updateOrderStatus(orderId: string, status: OrderStatus) {
-    hapticImpact('light');
-    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status } : o)));
-  }
-
-  function toggleItemStock(itemId: string) {
-    setMenu((prev) =>
-      prev.map((m) => (m.id === itemId ? { ...m, inStock: !m.inStock } : m))
-    );
-  }
-
-  function toggleItemHidden(itemId: string) {
-    setMenu((prev) =>
-      prev.map((m) => (m.id === itemId ? { ...m, isHidden: !m.isHidden } : m))
-    );
-  }
-
-  function updateItemPrice(itemId: string, price: number) {
-    if (!Number.isFinite(price) || price <= 0) return;
-    setMenu((prev) =>
-      prev.map((m) => (m.id === itemId ? { ...m, basePrice: Math.round(price) } : m))
-    );
-  }
-
-  function addMenuItem(item: Omit<MenuItem, 'id' | 'inStock' | 'isHidden'>) {
-    const id = `item-${Date.now()}`;
-    setMenu((prev) => [...prev, { ...item, id, inStock: true, isHidden: false }]);
-    if (!categories.includes(item.category)) {
-      setCategories((prev) => [...prev, item.category]);
-    }
-    hapticSuccess();
-  }
-
-  function updateMenuItem(itemId: string, patch: Partial<MenuItem>) {
-    setMenu((prev) => prev.map((m) => (m.id === itemId ? { ...m, ...patch } : m)));
-  }
-
-  function addCategory(name: string) {
-    const trimmed = name.trim();
-    if (!trimmed || categories.includes(trimmed)) return;
-    setCategories((prev) => [...prev, trimmed]);
-    hapticImpact('light');
-  }
-
-  function removeCategory(name: string) {
-    setCategories((prev) => prev.filter((c) => c !== name));
   }
 
   return (
@@ -220,23 +208,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       value={{
         theme,
         toggleTheme,
-        menu,
+        user,
+        authLoading,
+        authError,
+        retryAuth: () => void loadAuthAndMenu(),
         categories,
+        menu,
+        menuLoading,
+        menuError,
+        reloadMenu,
         cart,
         cartCount,
         cartTotal,
-        orders,
         addToCart,
         updateQty,
-        placeOrder,
-        updateOrderStatus,
-        toggleItemStock,
-        toggleItemHidden,
-        updateItemPrice,
-        addMenuItem,
-        updateMenuItem,
-        addCategory,
-        removeCategory,
+        clearCart,
       }}
     >
       {children}

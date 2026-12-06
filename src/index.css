@@ -279,31 +279,38 @@ body {
 .menu-card-body {
   position: relative;
   z-index: 2;
-  margin-top: -22px;
-  padding: 0 11px 12px;
+  margin-top: -20px;
+  padding: 0 10px 11px;
   display: flex;
   flex-direction: row;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   flex: 1;
+  min-width: 0;
 }
 
 .menu-card-title {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
   color: var(--text);
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 .menu-card-price {
   flex-shrink: 0;
+  padding-right: 2px;
   color: var(--accent);
-  font-size: 21px;
+  font-size: 19px;
   font-style: italic;
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
 /* Back button (shown outside Telegram) */

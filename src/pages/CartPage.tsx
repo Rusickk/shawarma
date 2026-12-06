@@ -5,8 +5,10 @@ import { MainButton } from '../components/MainButton';
 import { PmrRubleIcon } from '../components/PmrRubleIcon';
 import { SmartImage } from '../components/SmartImage';
 import { useStore } from '../context/StoreContext';
+import { createOrder } from '../lib/api';
 import {
   canRequestContact,
+  hapticSuccess,
   requestTgContact,
   requestTgWriteAccess,
   showAppAlert,
@@ -15,7 +17,7 @@ import type { DeliveryType } from '../types';
 
 export function CartPage() {
   const navigate = useNavigate();
-  const { cart, cartTotal, updateQty, placeOrder } = useStore();
+  const { cart, cartTotal, updateQty, clearCart, reloadMenu } = useStore();
 
   const [deliveryType, setDeliveryType] = useState<DeliveryType>('pickup');
   const [address, setAddress] = useState('');
@@ -38,8 +40,8 @@ export function CartPage() {
     if (cart.length === 0 || submitting) return;
 
     const cleanPhone = phone.replace(/[^\d+]/g, '');
-    if (!/^\+?\d{7,15}$/.test(cleanPhone)) {
-      setError('Укажите корректный номер телефона');
+    if (!/^\+?\d{10,15}$/.test(cleanPhone)) {
+      setError('Укажите корректный номер телефона (10–15 цифр)');
       return;
     }
 
@@ -48,7 +50,7 @@ export function CartPage() {
       return;
     }
 
-    const outOfStockItem = cart.find((c) => !c.item.inStock);
+    const outOfStockItem = cart.find((c) => !c.item.isAvailable);
     if (outOfStockItem) {
       showAppAlert(`«${outOfStockItem.item.name}» закончилась. Уберите её из корзины.`);
       return;
@@ -58,13 +60,25 @@ export function CartPage() {
     setSubmitting(true);
     try {
       await requestTgWriteAccess();
-      const order = placeOrder({
+      const { order } = await createOrder({
+        items: cart.map((c) => ({
+          itemId: c.item.id,
+          qty: c.quantity,
+          sizeId: c.size.id,
+          sauceIds: c.sauces.map((s) => s.id),
+        })),
         deliveryType,
-        address,
+        address: deliveryType === 'delivery' ? address.trim() : '',
         phone: cleanPhone,
-        comment,
+        comment: comment.trim(),
       });
+      clearCart();
+      hapticSuccess();
       navigate(`/orders/${order.id}`, { replace: true });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Не удалось оформить заказ';
+      showAppAlert(msg);
+      void reloadMenu();
     } finally {
       setSubmitting(false);
     }
@@ -100,7 +114,7 @@ export function CartPage() {
                 <div className="tg-cell-main">
                   <div className="tg-cell-title">
                     {c.item.name}
-                    {c.item.category === 'Шаверма' ? ` (${c.size.label})` : ''}
+                    {c.item.categoryName === 'Шаверма' ? ` (${c.size.label})` : ''}
                   </div>
                   <div className="tg-cell-sub">
                     {c.sauces.length > 0 ? `${c.sauces.map((s) => s.label).join(', ')} · ` : ''}

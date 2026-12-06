@@ -3,25 +3,36 @@ import { useNavigate } from 'react-router';
 import { MainButton } from '../components/MainButton';
 import { PmrRubleIcon } from '../components/PmrRubleIcon';
 import { SmartImage } from '../components/SmartImage';
+import { ErrorState, MenuSkeleton } from '../components/StateViews';
 import { useStore } from '../context/StoreContext';
 import { isTelegramEnv } from '../lib/telegram';
 
 export function MenuPage() {
   const navigate = useNavigate();
-  const { menu, categories: storeCategories, cartCount, cartTotal, theme, toggleTheme } = useStore();
+  const {
+    menu,
+    categories: storeCategories,
+    menuLoading,
+    menuError,
+    retryAuth,
+    cartCount,
+    cartTotal,
+    theme,
+    toggleTheme,
+  } = useStore();
   const [activeCategory, setActiveCategory] = useState<string>('Все');
 
   const visibleItems = useMemo(() => menu.filter((m) => !m.isHidden), [menu]);
 
   const categories = useMemo(() => {
-    const used = new Set(visibleItems.map((m) => m.category));
-    const ordered = storeCategories.filter((c) => used.has(c));
+    const used = new Set(visibleItems.map((m) => m.categoryName));
+    const ordered = storeCategories.map((c) => c.name).filter((name) => used.has(name));
     return ['Все', ...ordered];
   }, [visibleItems, storeCategories]);
 
   const filteredItems = useMemo(() => {
     if (activeCategory === 'Все') return visibleItems;
-    return visibleItems.filter((m) => m.category === activeCategory);
+    return visibleItems.filter((m) => m.categoryName === activeCategory);
   }, [visibleItems, activeCategory]);
 
   return (
@@ -52,47 +63,55 @@ export function MenuPage() {
         </div>
       </header>
 
-      <div className="cat-tabs">
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            className={`cat-tab ${activeCategory === cat ? 'active' : ''}`}
-            onClick={() => setActiveCategory(cat)}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
-
-      <div className="menu-grid">
-        {filteredItems.map((item) => (
-          <div
-            key={item.id}
-            className={`menu-card ${!item.inStock ? 'out-of-stock' : ''}`}
-            onClick={() => {
-              if (item.inStock) navigate(`/item/${item.id}`);
-            }}
-          >
-            <div className="menu-card-media">
-              <SmartImage
-                src={item.image}
-                alt={item.name}
-                loading="lazy"
-                className="menu-card-img"
-              />
-              {!item.inStock && <span className="stock-pill">Нет в наличии</span>}
-            </div>
-            <div className="menu-card-body">
-              <div className="menu-card-title">{item.name}</div>
-              <div className="menu-card-price">
-                {item.basePrice}
-                <PmrRubleIcon />
-              </div>
-            </div>
+      {menuLoading ? (
+        <MenuSkeleton />
+      ) : menuError ? (
+        <ErrorState message={menuError} onRetry={retryAuth} />
+      ) : (
+        <>
+          <div className="cat-tabs">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                className={`cat-tab ${activeCategory === cat ? 'active' : ''}`}
+                onClick={() => setActiveCategory(cat)}
+              >
+                {cat}
+              </button>
+            ))}
           </div>
-        ))}
-      </div>
+
+          <div className="menu-grid">
+            {filteredItems.map((item) => (
+              <div
+                key={item.id}
+                className={`menu-card ${!item.isAvailable ? 'out-of-stock' : ''}`}
+                onClick={() => {
+                  if (item.isAvailable) navigate(`/item/${item.id}`);
+                }}
+              >
+                <div className="menu-card-media">
+                  <SmartImage
+                    src={item.image}
+                    alt={item.name}
+                    loading="lazy"
+                    className="menu-card-img"
+                  />
+                  {!item.isAvailable && <span className="stock-pill">Нет в наличии</span>}
+                </div>
+                <div className="menu-card-body">
+                  <div className="menu-card-title">{item.name}</div>
+                  <div className="menu-card-price">
+                    {item.price}
+                    <PmrRubleIcon />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
 
       {cartCount > 0 && (
         <MainButton

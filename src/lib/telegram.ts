@@ -69,6 +69,21 @@ export function initTelegramApp(): void {
   }
 }
 
+export const devMock: { user: { id: number; first_name: string } | null } = {
+  user: null,
+};
+
+export function authHeader(): string | null {
+  const tg = getTg();
+  if (isTelegramEnv() && tg?.initData) {
+    return `tma ${tg.initData}`;
+  }
+  if (import.meta.env.DEV && devMock.user) {
+    return `mock ${encodeURIComponent(JSON.stringify(devMock.user))}`;
+  }
+  return null;
+}
+
 export function getInitData(): string {
   const tg = getTg();
   if (tg?.initData) {

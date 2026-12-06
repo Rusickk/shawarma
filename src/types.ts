@@ -22,20 +22,40 @@ export interface SauceOption {
   image: string;
 }
 
-export interface MenuItem {
-  id: string;
+export interface ApiUser {
+  id: number;
+  firstName: string;
+  isAdmin: boolean;
+}
+
+export interface ApiCategory {
+  id: number;
+  name: string;
+  sort: number;
+  isHidden: boolean;
+}
+
+export interface ApiMenuItem {
+  id: number;
+  slug: string | null;
+  categoryId: number;
+  categoryName: string;
   name: string;
   description: string;
-  basePrice: number;
-  category: string;
-  image: string;
-  inStock: boolean;
+  photoUrl: string;
+  price: number;
+  isAvailable: boolean;
   isHidden: boolean;
+  sort: number;
+}
+
+export interface MenuItem extends ApiMenuItem {
+  image: string;
 }
 
 export interface StoredCartEntry {
   key: string;
-  itemId: string;
+  itemId: number;
   sizeId: string;
   sauceIds: string[];
   quantity: number;
@@ -50,23 +70,27 @@ export interface ResolvedCartItem {
   unitPrice: number;
 }
 
-export interface OrderItemSnapshot {
+export interface ApiOrderItem {
+  orderId: number;
+  itemId: number | null;
   name: string;
-  sizeLabel: string;
-  sauces: string[];
-  quantity: number;
-  unitPrice: number;
+  optionsText: string;
+  price: number;
+  qty: number;
 }
 
-export interface Order {
-  id: string;
-  items: OrderItemSnapshot[];
-  total: number;
-  status: OrderStatus;
+export interface ApiOrder {
+  id: number;
+  tgUserId: number;
+  customerName: string;
+  phone: string;
   deliveryType: DeliveryType;
   address: string;
-  phone: string;
   comment: string;
-  customerName: string;
+  status: OrderStatus;
+  total: number;
+  notifyError: string | null;
   createdAt: string;
+  updatedAt: string;
+  items: ApiOrderItem[];
 }

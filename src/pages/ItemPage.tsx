@@ -15,7 +15,8 @@ export function ItemPage() {
   const { menu, addToCart } = useStore();
   const { showBrowserBack, goBack } = useBackButton('/');
 
-  const item = menu.find((m) => m.id === id && !m.isHidden);
+  const numericId = Number(id);
+  const item = menu.find((m) => m.id === numericId && !m.isHidden);
 
   const [size, setSize] = useState<SizeOption>(SIZES[0]);
   const [sauceIds, setSauceIds] = useState<string[]>([]);
@@ -34,13 +35,13 @@ export function ItemPage() {
     );
   }
 
-  const isShawarma = item.category === 'Шаверма';
-  const isClassic = item.id === 'classic';
+  const isShawarma = item.categoryName === 'Шаверма';
+  const isClassic = item.slug === 'classic';
   const sizeDelta = isShawarma ? size.priceDelta : 0;
   const saucesSum = isClassic
     ? SAUCES.filter((s) => sauceIds.includes(s.id)).reduce((sum, s) => sum + s.price, 0)
     : 0;
-  const totalPrice = item.basePrice + sizeDelta + saucesSum;
+  const totalPrice = item.price + sizeDelta + saucesSum;
 
   function toggleSauce(sauceId: string) {
     setSauceIds((prev) =>
@@ -49,7 +50,7 @@ export function ItemPage() {
   }
 
   function handleAdd() {
-    if (!item || !item.inStock) return;
+    if (!item || !item.isAvailable) return;
     addToCart(item.id, isShawarma ? size.id : SIZES[0].id, isClassic ? sauceIds : []);
     navigate('/cart');
   }
@@ -155,7 +156,7 @@ export function ItemPage() {
         </>
       )}
 
-      {item.inStock && (
+      {item.isAvailable && (
         <MainButton
           nativeText={`Добавить · ${totalPrice} руб. ПМР`}
           onClick={handleAdd}

@@ -1,11 +1,40 @@
+import { Receipt } from '@phosphor-icons/react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { PmrRubleIcon } from '../components/PmrRubleIcon';
-import { useStore } from '../context/StoreContext';
+import { ErrorState } from '../components/StateViews';
+import { fetchOrders } from '../lib/api';
 import { getStatusLabel } from '../lib/status';
+import type { ApiOrder } from '../types';
+
+function formatTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+}
 
 export function OrdersPage() {
   const navigate = useNavigate();
-  const { orders } = useStore();
+  const [orders, setOrders] = useState<ApiOrder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetchOrders();
+      setOrders(res.orders);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось загрузить заказы');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   return (
     <>
@@ -13,15 +42,23 @@ export function OrdersPage() {
         <h1 className="topbar-title">Мои заказы</h1>
       </header>
 
-      {orders.length === 0 ? (
-        <div className="tg-group">
-          <div className="empty-state">
-            Заказов пока нет
-            <div style={{ marginTop: 14 }}>
-              <button type="button" className="tg-btn secondary" onClick={() => navigate('/')}>
-                Выбрать шаверму
-              </button>
-            </div>
+      {loading ? (
+        <div className="empty-state">Загрузка заказов…</div>
+      ) : error ? (
+        <ErrorState message={error} onRetry={() => void load()} />
+      ) : orders.length === 0 ? (
+        <div className="empty-state">
+          <Receipt size={44} weight="regular" style={{ marginBottom: 10, opacity: 0.7 }} />
+          <div>Заказов пока нет</div>
+          <div style={{ marginTop: 16 }}>
+            <button
+              type="button"
+              className="tg-btn secondary"
+              style={{ width: 'auto', padding: '11px 22px', borderRadius: 999 }}
+              onClick={() => navigate('/')}
+            >
+              Выбрать шаверму
+            </button>
           </div>
         </div>
       ) : (
@@ -35,7 +72,7 @@ export function OrdersPage() {
               <div className="tg-cell-main">
                 <div className="tg-cell-title">Заказ #{order.id}</div>
                 <div className="tg-cell-sub">
-                  {order.createdAt} · {order.total}
+                  {formatTime(order.createdAt)} · {order.total}
                   <PmrRubleIcon />
                   {' · '}
                   {order.deliveryType === 'pickup' ? 'Самовывоз' : 'Доставка'}
