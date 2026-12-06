@@ -195,3 +195,81 @@ export async function sendWelcomeMessage(chatId: number): Promise<void> {
     console.error('[Welcome sendPhoto error]', err);
   }
 }
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+export async function notifyAdminsNewOrder(params: {
+  orderId: number;
+  customerName: string;
+  phone: string;
+  deliveryType: string;
+  address: string;
+  comment: string;
+  total: number;
+  items: Array<{ name: string; optionsText: string; qty: number }>;
+}): Promise<void> {
+  const token = process.env.BOT_TOKEN;
+  const rawAdmins = process.env.ADMIN_IDS ?? '';
+  if (!token || !rawAdmins) return;
+
+  const adminIds = rawAdmins
+    .split(',')
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isInteger(n) && n > 0);
+  if (adminIds.length === 0) return;
+
+  const baseUrl = getAppBaseUrl();
+  const itemsText = params.items
+    .map(
+      (i) =>
+        `• ${escapeHtml(i.name)}${i.optionsText ? ` (${escapeHtml(i.optionsText)})` : ''} ×${i.qty}`
+    )
+    .join('\n');
+
+  const deliveryLine =
+    params.deliveryType === 'pickup'
+      ? '🛍 Самовывоз'
+      : `🛵 Доставка: ${escapeHtml(params.address)}`;
+
+  const lines = [
+    `🔔 <b>Новый заказ №${params.orderId}</b>`,
+    '',
+    itemsText,
+    '',
+    `💰 Итого: <b>${params.total} руб. ПМР</b>`,
+    `👤 ${escapeHtml(params.customerName)} · ${escapeHtml(params.phone)}`,
+    deliveryLine,
+  ];
+  if (params.comment) {
+    lines.push(`💬 ${escapeHtml(params.comment)}`);
+  }
+
+  const replyMarkup = {
+    inline_keyboard: [
+      [
+        {
+          text: 'Открыть панель оператора',
+          web_app: { url: `${baseUrl}/admin` },
+        },
+      ],
+    ],
+  };
+
+  await Promise.allSettled(
+    adminIds.map((chatId) =>
+      fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: lines.join('\n'),
+          parse_mode: 'HTML',
+          reply_markup: replyMarkup,
+        }),
+        signal: AbortSignal.timeout(4000),
+      })
+    )
+  );
+}

@@ -1,5 +1,5 @@
 import { Eye, EyeSlash, PencilSimple, Plus, Receipt, Warning } from '@phosphor-icons/react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PmrRubleIcon } from '../components/PmrRubleIcon';
 import { SmartImage } from '../components/SmartImage';
@@ -45,6 +45,7 @@ export function AdminPage() {
   const [orders, setOrders] = useState<ApiOrder[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [ordersError, setOrdersError] = useState<string | null>(null);
+  const maxOrderIdRef = useRef<number>(0);
 
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [items, setItems] = useState<MenuItem[]>([]);
@@ -71,6 +72,13 @@ export function AdminPage() {
           scope: 'all',
           status: filter === 'all' ? undefined : filter,
         });
+        const newMaxId = res.orders.reduce((max, o) => (o.id > max ? o.id : max), 0);
+        if (silent && maxOrderIdRef.current > 0 && newMaxId > maxOrderIdRef.current) {
+          hapticSuccess();
+        }
+        if (newMaxId > maxOrderIdRef.current) {
+          maxOrderIdRef.current = newMaxId;
+        }
         setOrders(res.orders);
         setOrdersError(null);
       } catch (err) {

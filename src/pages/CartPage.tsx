@@ -15,24 +15,42 @@ import {
 } from '../lib/telegram';
 import type { DeliveryType } from '../types';
 
+const PHONE_STORAGE_KEY = 'shawarma_phone_v1';
+const ADDRESS_STORAGE_KEY = 'shawarma_address_v1';
+
 export function CartPage() {
   const navigate = useNavigate();
   const { cart, cartTotal, updateQty, clearCart, reloadMenu } = useStore();
 
   const [deliveryType, setDeliveryType] = useState<DeliveryType>('pickup');
-  const [address, setAddress] = useState('');
-  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState(() => localStorage.getItem(ADDRESS_STORAGE_KEY) ?? '');
+  const [phone, setPhone] = useState(() => localStorage.getItem(PHONE_STORAGE_KEY) ?? '');
   const [comment, setComment] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const showContactBtn = canRequestContact();
 
+  function updatePhone(val: string) {
+    setPhone(val);
+    try {
+      localStorage.setItem(PHONE_STORAGE_KEY, val);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function updateAddress(val: string) {
+    setAddress(val);
+    try {
+      localStorage.setItem(ADDRESS_STORAGE_KEY, val);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
   function handleDeliveryChange(next: DeliveryType) {
     setDeliveryType(next);
-    if (next === 'pickup') {
-      setAddress('');
-    }
     setError('');
   }
 
@@ -168,7 +186,7 @@ export function CartPage() {
                   className="tg-input"
                   placeholder="Улица, дом, подъезд"
                   value={address}
-                  onChange={(e) => setAddress(e.target.value)}
+                  onChange={(e) => updateAddress(e.target.value)}
                 />
               </div>
             )}
@@ -180,7 +198,7 @@ export function CartPage() {
                   <button
                     type="button"
                     className="inline-btn"
-                    onClick={() => requestTgContact((p) => setPhone(p))}
+                    onClick={() => requestTgContact((p) => updatePhone(p))}
                   >
                     Из Telegram
                   </button>
@@ -192,7 +210,7 @@ export function CartPage() {
                 inputMode="tel"
                 placeholder="+373 777 00000"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => updatePhone(e.target.value)}
               />
             </div>
 

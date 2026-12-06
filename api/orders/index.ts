@@ -1,4 +1,5 @@
 import { authenticate } from '../../server/auth.js';
+import { notifyAdminsNewOrder } from '../../server/bot.js';
 import { sql } from '../../server/db.js';
 import { HttpError, parseJsonBody, withApi } from '../../server/http.js';
 import { computeOptions } from '../../server/pricing.js';
@@ -93,7 +94,7 @@ export const GET = withApi(async (req) => {
           updated_at as "updatedAt"
         from orders
         order by created_at desc
-        limit 100
+        limit 50
       `;
     }
   } else {
@@ -319,6 +320,21 @@ export const POST = withApi(async (req) => {
       (select coalesce(json_agg(i), '[]'::json) from inserted_items i) as items
     from new_order o
   `;
+
+  await notifyAdminsNewOrder({
+    orderId: Number(created.id),
+    customerName: user.firstName,
+    phone,
+    deliveryType,
+    address: finalAddress,
+    comment,
+    total,
+    items: names.map((name, idx) => ({
+      name,
+      optionsText: optionsTexts[idx] ?? '',
+      qty: qtys[idx] ?? 1,
+    })),
+  });
 
   return Response.json(
     {
