@@ -37,14 +37,10 @@ export function MainButton({
   useEffect(() => {
     const tg = getTg();
     if (!inTg || !tg) return;
-    const accentColor =
-      getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#8c4a27';
     tg.MainButton.setParams({
       text: nativeText,
       is_visible: true,
       is_active: !disabled && !loading,
-      color: accentColor,
-      text_color: '#fffcf8',
     });
     if (loading) {
       tg.MainButton.showProgress();

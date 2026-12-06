@@ -7,6 +7,7 @@ import { SmartImage } from '../components/SmartImage';
 import { useStore } from '../context/StoreContext';
 import { SAUCES, SIZES } from '../data/menu';
 import { useBackButton } from '../hooks/useBackButton';
+import { hapticImpact, hapticSelection } from '../lib/telegram';
 import type { SauceOption, SizeOption } from '../types';
 
 export function ItemPage() {
@@ -44,6 +45,7 @@ export function ItemPage() {
   const totalPrice = item.price + sizeDelta + saucesSum;
 
   function toggleSauce(sauceId: string) {
+    hapticSelection();
     setSauceIds((prev) =>
       prev.includes(sauceId) ? prev.filter((x) => x !== sauceId) : [...prev, sauceId]
     );
@@ -51,6 +53,7 @@ export function ItemPage() {
 
   function handleAdd() {
     if (!item || !item.isAvailable) return;
+    hapticImpact('medium');
     addToCart(item.id, isShawarma ? size.id : SIZES[0].id, isClassic ? sauceIds : []);
     navigate('/cart');
   }
@@ -93,7 +96,10 @@ export function ItemPage() {
                 key={s.id}
                 type="button"
                 className={`segmented-btn ${size.id === s.id ? 'active' : ''}`}
-                onClick={() => setSize(s)}
+                onClick={() => {
+                  hapticSelection();
+                  setSize(s);
+                }}
               >
                 {s.label}
                 {s.priceDelta > 0 && (

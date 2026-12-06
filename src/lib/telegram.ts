@@ -59,6 +59,22 @@ export function initTelegramApp(): void {
     tg.expand();
 
     if (isTelegramEnv()) {
+      try {
+        tg.setHeaderColor('secondary_bg_color');
+        tg.setBackgroundColor('secondary_bg_color');
+      } catch {
+        // ignore unsupported
+      }
+
+      const isMobile = tg.platform === 'ios' || tg.platform === 'android';
+      if (isMobile && tg.isVersionAtLeast('8.0') && typeof tg.requestFullscreen === 'function') {
+        try {
+          tg.requestFullscreen();
+        } catch {
+          // ignore unsupported
+        }
+      }
+
       const syncTgTheme = () => {
         if (tg.colorScheme === 'light' || tg.colorScheme === 'dark') {
           applyTheme(tg.colorScheme);
@@ -116,6 +132,22 @@ export function hapticSuccess(): void {
   }
 }
 
+export function hapticWarning(): void {
+  try {
+    getTg()?.HapticFeedback?.notificationOccurred('warning');
+  } catch {
+    // ignore outside Telegram
+  }
+}
+
+export function hapticSelection(): void {
+  try {
+    getTg()?.HapticFeedback?.selectionChanged();
+  } catch {
+    // ignore outside Telegram
+  }
+}
+
 export function showAppAlert(message: string): void {
   const tg = getTg();
   if (isTelegramEnv() && tg?.showAlert) {
@@ -123,6 +155,21 @@ export function showAppAlert(message: string): void {
   } else {
     window.alert(message);
   }
+}
+
+export function showAppConfirm(message: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const tg = getTg();
+    if (isTelegramEnv() && tg?.showConfirm) {
+      try {
+        tg.showConfirm(message, (ok: boolean) => resolve(Boolean(ok)));
+        return;
+      } catch {
+        // fallback below
+      }
+    }
+    resolve(window.confirm(message));
+  });
 }
 
 export function canRequestContact(): boolean {

@@ -7,7 +7,7 @@ import { useBackButton } from '../hooks/useBackButton';
 import { usePolling } from '../hooks/usePolling';
 import { fetchOrderById, patchOrderStatus } from '../lib/api';
 import { getStatusLabel, STATUS_FLOW } from '../lib/status';
-import { showAppAlert } from '../lib/telegram';
+import { hapticWarning, showAppAlert, showAppConfirm } from '../lib/telegram';
 import type { ApiOrder, DeliveryType, OrderStatus } from '../types';
 
 function renderStepIcon(status: OrderStatus, deliveryType: DeliveryType, active: boolean) {
@@ -76,9 +76,12 @@ export function OrderDetailPage() {
 
   async function handleCancel() {
     if (!order || cancelling) return;
+    const confirmed = await showAppConfirm(`Отменить заказ #${order.id}?`);
+    if (!confirmed) return;
     setCancelling(true);
     try {
       const res = await patchOrderStatus(order.id, 'cancelled');
+      hapticWarning();
       setOrder(res.order);
     } catch (err) {
       showAppAlert(err instanceof Error ? err.message : 'Не удалось отменить заказ');

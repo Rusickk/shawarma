@@ -17,7 +17,7 @@ import {
   patchOrderStatus,
 } from '../lib/api';
 import { getNextStatus, getStatusLabel } from '../lib/status';
-import { showAppAlert } from '../lib/telegram';
+import { hapticImpact, hapticSuccess, hapticWarning, showAppAlert, showAppConfirm } from '../lib/telegram';
 import type { ApiCategory, ApiOrder, MenuItem, OrderStatus } from '../types';
 
 type AdminTab = 'orders' | 'menu';
@@ -115,8 +115,19 @@ export function AdminPage() {
   usePolling(() => loadOrders(true), adminTab === 'orders' ? 8000 : null);
 
   async function handleStatusChange(orderId: number, status: OrderStatus) {
+    if (status === 'cancelled') {
+      const confirmed = await showAppConfirm(`Отменить заказ #${orderId}?`);
+      if (!confirmed) return;
+    }
     try {
       const res = await patchOrderStatus(orderId, status);
+      if (status === 'cancelled') {
+        hapticWarning();
+      } else if (status === 'done') {
+        hapticSuccess();
+      } else {
+        hapticImpact('light');
+      }
       setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order : o)));
     } catch (err) {
       showAppAlert(err instanceof Error ? err.message : 'Не удалось обновить статус');

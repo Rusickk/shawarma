@@ -5,7 +5,7 @@ import { PmrRubleIcon } from '../components/PmrRubleIcon';
 import { SmartImage } from '../components/SmartImage';
 import { ErrorState, MenuSkeleton } from '../components/StateViews';
 import { useStore } from '../context/StoreContext';
-import { isTelegramEnv } from '../lib/telegram';
+import { hapticSelection, isTelegramEnv } from '../lib/telegram';
 
 export function MenuPage() {
   const navigate = useNavigate();
@@ -75,7 +75,10 @@ export function MenuPage() {
                 key={cat}
                 type="button"
                 className={`cat-tab ${activeCategory === cat ? 'active' : ''}`}
-                onClick={() => setActiveCategory(cat)}
+                onClick={() => {
+                  hapticSelection();
+                  setActiveCategory(cat);
+                }}
               >
                 {cat}
               </button>
