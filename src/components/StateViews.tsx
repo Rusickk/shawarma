@@ -1,4 +1,14 @@
-import { WarningCircle } from '@phosphor-icons/react';
+import { ForkKnife, WarningCircle } from '@phosphor-icons/react';
+
+export function LoadingScreen() {
+  return (
+    <div className="loading-screen" aria-busy="true" aria-label="Загрузка">
+      <div className="loading-pulse">
+        <ForkKnife size={44} weight="fill" />
+      </div>
+    </div>
+  );
+}
 
 export function MenuSkeleton() {
   return (
