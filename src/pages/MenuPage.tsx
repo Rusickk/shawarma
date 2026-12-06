@@ -5,7 +5,15 @@ import { PmrRubleIcon } from '../components/PmrRubleIcon';
 import { SmartImage } from '../components/SmartImage';
 import { ErrorState, MenuSkeleton } from '../components/StateViews';
 import { useStore } from '../context/StoreContext';
-import { hapticSelection, isTelegramEnv } from '../lib/telegram';
+import { getTelegramUser, hapticSelection, isTelegramEnv } from '../lib/telegram';
+
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 12) return 'Доброе утро';
+  if (hour >= 12 && hour < 18) return 'Добрый день';
+  if (hour >= 18 && hour < 23) return 'Добрый вечер';
+  return 'Доброй ночи';
+}
 
 export function MenuPage() {
   const navigate = useNavigate();
@@ -35,10 +43,25 @@ export function MenuPage() {
     return visibleItems.filter((m) => m.categoryName === activeCategory);
   }, [visibleItems, activeCategory]);
 
+  const tgUser = getTelegramUser();
+  const displayName =
+    [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ').trim() || 'Гость';
+  const initial = displayName.slice(0, 1).toUpperCase();
+
   return (
     <>
       <header className="topbar">
-        <h1 className="topbar-title">Уличная Шаверма</h1>
+        <div className="topbar-greeting">
+          <h1 className="topbar-title">{getGreeting()}</h1>
+          <div className="topbar-user">
+            {tgUser.photo_url ? (
+              <img src={tgUser.photo_url} alt={displayName} className="topbar-avatar" />
+            ) : (
+              <span className="topbar-avatar-fallback">{initial}</span>
+            )}
+            <span className="topbar-nick">{displayName}</span>
+          </div>
+        </div>
         <div className="topbar-actions">
           {!isTelegramEnv() && (
             <button
