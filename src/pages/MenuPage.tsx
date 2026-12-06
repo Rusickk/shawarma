@@ -1,0 +1,108 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { MainButton } from '../components/MainButton';
+import { PmrRubleIcon } from '../components/PmrRubleIcon';
+import { SmartImage } from '../components/SmartImage';
+import { useStore } from '../context/StoreContext';
+import { isTelegramEnv } from '../lib/telegram';
+
+export function MenuPage() {
+  const navigate = useNavigate();
+  const { menu, categories: storeCategories, cartCount, cartTotal, theme, toggleTheme } = useStore();
+  const [activeCategory, setActiveCategory] = useState<string>('Все');
+
+  const visibleItems = useMemo(() => menu.filter((m) => !m.isHidden), [menu]);
+
+  const categories = useMemo(() => {
+    const used = new Set(visibleItems.map((m) => m.category));
+    const ordered = storeCategories.filter((c) => used.has(c));
+    return ['Все', ...ordered];
+  }, [visibleItems, storeCategories]);
+
+  const filteredItems = useMemo(() => {
+    if (activeCategory === 'Все') return visibleItems;
+    return visibleItems.filter((m) => m.category === activeCategory);
+  }, [visibleItems, activeCategory]);
+
+  return (
+    <>
+      <header className="topbar">
+        <h1 className="topbar-title">Уличная Шаверма</h1>
+        <div className="topbar-actions">
+          {!isTelegramEnv() && (
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={toggleTheme}
+              title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
+              aria-label="Переключить тему"
+            >
+              {theme === 'dark' ? (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                </svg>
+              ) : (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                </svg>
+              )}
+            </button>
+          )}
+        </div>
+      </header>
+
+      <div className="cat-tabs">
+        {categories.map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            className={`cat-tab ${activeCategory === cat ? 'active' : ''}`}
+            onClick={() => setActiveCategory(cat)}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
+
+      <div className="menu-grid">
+        {filteredItems.map((item) => (
+          <div
+            key={item.id}
+            className={`menu-card ${!item.inStock ? 'out-of-stock' : ''}`}
+            onClick={() => {
+              if (item.inStock) navigate(`/item/${item.id}`);
+            }}
+          >
+            <div className="menu-card-media">
+              <SmartImage
+                src={item.image}
+                alt={item.name}
+                loading="lazy"
+                className="menu-card-img"
+              />
+              {!item.inStock && <span className="stock-pill">Нет в наличии</span>}
+            </div>
+            <div className="menu-card-body">
+              <div className="menu-card-title">{item.name}</div>
+              <div className="menu-card-price">
+                {item.basePrice}
+                <PmrRubleIcon />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {cartCount > 0 && (
+        <MainButton
+          nativeText={`Корзина · ${cartTotal} руб. ПМР`}
+          onClick={() => navigate('/cart')}
+        >
+          Корзина · {cartTotal}
+          <PmrRubleIcon />
+        </MainButton>
+      )}
+    </>
+  );
+}

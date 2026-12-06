@@ -1,0 +1,213 @@
+import { Minus, Plus, ShoppingBag } from '@phosphor-icons/react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { MainButton } from '../components/MainButton';
+import { PmrRubleIcon } from '../components/PmrRubleIcon';
+import { SmartImage } from '../components/SmartImage';
+import { useStore } from '../context/StoreContext';
+import {
+  canRequestContact,
+  requestTgContact,
+  requestTgWriteAccess,
+  showAppAlert,
+} from '../lib/telegram';
+import type { DeliveryType } from '../types';
+
+export function CartPage() {
+  const navigate = useNavigate();
+  const { cart, cartTotal, updateQty, placeOrder } = useStore();
+
+  const [deliveryType, setDeliveryType] = useState<DeliveryType>('pickup');
+  const [address, setAddress] = useState('');
+  const [phone, setPhone] = useState('');
+  const [comment, setComment] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const showContactBtn = canRequestContact();
+
+  function handleDeliveryChange(next: DeliveryType) {
+    setDeliveryType(next);
+    if (next === 'pickup') {
+      setAddress('');
+    }
+    setError('');
+  }
+
+  async function handleSubmit() {
+    if (cart.length === 0 || submitting) return;
+
+    const cleanPhone = phone.replace(/[^\d+]/g, '');
+    if (!/^\+?\d{7,15}$/.test(cleanPhone)) {
+      setError('Укажите корректный номер телефона');
+      return;
+    }
+
+    if (deliveryType === 'delivery' && address.trim().length < 5) {
+      setError('Укажите адрес доставки (от 5 символов)');
+      return;
+    }
+
+    const outOfStockItem = cart.find((c) => !c.item.inStock);
+    if (outOfStockItem) {
+      showAppAlert(`«${outOfStockItem.item.name}» закончилась. Уберите её из корзины.`);
+      return;
+    }
+
+    setError('');
+    setSubmitting(true);
+    try {
+      await requestTgWriteAccess();
+      const order = placeOrder({
+        deliveryType,
+        address,
+        phone: cleanPhone,
+        comment,
+      });
+      navigate(`/orders/${order.id}`, { replace: true });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <>
+      <header className="topbar">
+        <h1 className="topbar-title">Корзина</h1>
+      </header>
+
+      {cart.length === 0 ? (
+        <div className="empty-state">
+          <ShoppingBag size={44} weight="regular" style={{ marginBottom: 10, opacity: 0.7 }} />
+          <div>Корзина пуста</div>
+          <div style={{ marginTop: 16 }}>
+            <button
+              type="button"
+              className="tg-btn secondary"
+              style={{ width: 'auto', padding: '11px 22px', borderRadius: 999 }}
+              onClick={() => navigate('/')}
+            >
+              Перейти в меню
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="tg-group">
+            {cart.map((c) => (
+              <div key={c.key} className="tg-cell">
+                <SmartImage src={c.item.image} alt={c.item.name} className="cart-thumb" />
+                <div className="tg-cell-main">
+                  <div className="tg-cell-title">
+                    {c.item.name}
+                    {c.item.category === 'Шаверма' ? ` (${c.size.label})` : ''}
+                  </div>
+                  <div className="tg-cell-sub">
+                    {c.sauces.length > 0 ? `${c.sauces.map((s) => s.label).join(', ')} · ` : ''}
+                    <span className="tg-price">
+                      {c.unitPrice * c.quantity}
+                      <PmrRubleIcon />
+                    </span>
+                  </div>
+                </div>
+                <div className="tg-cell-right">
+                  <div className="tg-qty">
+                    <button type="button" aria-label="Уменьшить" onClick={() => updateQty(c.key, -1)}>
+                      <Minus size={14} weight="bold" />
+                    </button>
+                    <span>{c.quantity}</span>
+                    <button type="button" aria-label="Увеличить" onClick={() => updateQty(c.key, 1)}>
+                      <Plus size={14} weight="bold" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="section-header">Способ получения</div>
+          <div className="segmented two-col">
+            <button
+              type="button"
+              className={`segmented-btn ${deliveryType === 'pickup' ? 'active' : ''}`}
+              onClick={() => handleDeliveryChange('pickup')}
+            >
+              Самовывоз
+            </button>
+            <button
+              type="button"
+              className={`segmented-btn ${deliveryType === 'delivery' ? 'active' : ''}`}
+              onClick={() => handleDeliveryChange('delivery')}
+            >
+              Доставка
+            </button>
+          </div>
+
+          <div className="section-header">Данные заказа</div>
+          <div className="tg-group">
+            {deliveryType === 'delivery' && (
+              <div className="form-field">
+                <div className="form-label">
+                  <span>Адрес доставки</span>
+                </div>
+                <input
+                  className="tg-input"
+                  placeholder="Улица, дом, подъезд"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                />
+              </div>
+            )}
+
+            <div className="form-field">
+              <div className="form-label">
+                <span>Телефон</span>
+                {showContactBtn && (
+                  <button
+                    type="button"
+                    className="inline-btn"
+                    onClick={() => requestTgContact((p) => setPhone(p))}
+                  >
+                    Из Telegram
+                  </button>
+                )}
+              </div>
+              <input
+                className="tg-input"
+                type="tel"
+                inputMode="tel"
+                placeholder="+373 777 00000"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
+            </div>
+
+            <div className="form-field">
+              <div className="form-label">
+                <span>Комментарий</span>
+              </div>
+              <input
+                className="tg-input"
+                placeholder="Например: без лука"
+                maxLength={500}
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {error && <div className="form-error">{error}</div>}
+
+          <MainButton
+            nativeText={`Оформить заказ · ${cartTotal} руб. ПМР`}
+            onClick={handleSubmit}
+            loading={submitting}
+          >
+            Оформить заказ · {cartTotal}
+            <PmrRubleIcon />
+          </MainButton>
+        </>
+      )}
+    </>
+  );
+}
