@@ -98,8 +98,13 @@ export function OrderDetailPage() {
     return (
       <>
         <ErrorState message={error || 'Заказ не найден'} onRetry={() => void loadOrder(false)} />
-        <div style={{ padding: '0 16px' }}>
-          <button type="button" className="tg-btn secondary" onClick={() => navigate('/orders')}>
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <button
+            type="button"
+            className="tg-btn secondary"
+            style={{ width: 'auto', padding: '11px 22px', borderRadius: 999 }}
+            onClick={() => navigate('/orders')}
+          >
             К списку заказов
           </button>
         </div>

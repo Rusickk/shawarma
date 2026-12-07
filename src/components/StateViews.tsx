@@ -34,18 +34,25 @@ export function ErrorState({
   onRetry?: () => void;
 }) {
   return (
-    <div className="tg-group">
-      <div className="empty-state">
-        <WarningCircle size={32} weight="regular" style={{ color: 'var(--danger)', marginBottom: 8 }} />
-        <div>{message}</div>
-        {onRetry && (
-          <div style={{ marginTop: 14 }}>
-            <button type="button" className="tg-btn secondary" onClick={onRetry}>
-              Повторить
-            </button>
-          </div>
-        )}
-      </div>
+    <div className="empty-state">
+      <WarningCircle
+        size={44}
+        weight="regular"
+        style={{ color: 'var(--danger)', marginBottom: 10, opacity: 0.85 }}
+      />
+      <div>{message}</div>
+      {onRetry && (
+        <div style={{ marginTop: 16 }}>
+          <button
+            type="button"
+            className="tg-btn secondary"
+            style={{ width: 'auto', padding: '11px 22px', borderRadius: 999 }}
+            onClick={onRetry}
+          >
+            Повторить
+          </button>
+        </div>
+      )}
     </div>
   );
 }

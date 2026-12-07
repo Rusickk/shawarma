@@ -11,13 +11,6 @@ export interface AppUser {
   allows_write_to_pm?: boolean;
 }
 
-const MOCK_USER: AppUser = {
-  id: 123456789,
-  first_name: 'Руслан',
-  username: 'ruslan_mock',
-  allows_write_to_pm: true,
-};
-
 export type TgWebApp = NonNullable<Window['Telegram']>['WebApp'];
 
 export function getTg(): TgWebApp | null {
@@ -109,12 +102,15 @@ export function getInitData(): string {
   return '';
 }
 
-export function getTelegramUser(): AppUser {
+export function getTelegramUser(): AppUser | null {
   const tg = getTg();
   if (isTelegramEnv() && tg?.initDataUnsafe?.user) {
     return tg.initDataUnsafe.user;
   }
-  return MOCK_USER;
+  if (import.meta.env.DEV && devMock.user) {
+    return devMock.user;
+  }
+  return null;
 }
 
 export function hapticImpact(style: 'light' | 'medium' | 'heavy' = 'light'): void {

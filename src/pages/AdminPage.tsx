@@ -1,4 +1,4 @@
-import { Eye, EyeSlash, PencilSimple, Plus, Receipt, Warning } from '@phosphor-icons/react';
+import { Eye, EyeSlash, PencilSimple, Receipt, Warning } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PmrRubleIcon } from '../components/PmrRubleIcon';
@@ -26,7 +26,13 @@ type OrderFilter = 'active' | 'all' | OrderStatus;
 function formatTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  const time = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  const date = d.toLocaleDateString('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+  return `${time} · ${date}`;
 }
 
 function safeDecodeUri(url: string) {
@@ -247,15 +253,14 @@ export function AdminPage() {
     }
   }
 
+  const activeOrdersCount = orders.filter(
+    (o) => o.status !== 'done' && o.status !== 'cancelled'
+  ).length;
+
   return (
     <>
       <header className="topbar">
         <h1 className="topbar-title">Оператор</h1>
-        {adminTab === 'menu' && (
-          <button type="button" className="icon-btn" onClick={openCreateDish} aria-label="Добавить блюдо">
-            <Plus size={18} weight="bold" />
-          </button>
-        )}
       </header>
 
       <div className="segmented two-col">
@@ -264,7 +269,7 @@ export function AdminPage() {
           className={`segmented-btn ${adminTab === 'orders' ? 'active' : ''}`}
           onClick={() => setAdminTab('orders')}
         >
-          Заказы ({orders.filter((o) => o.status !== 'done' && o.status !== 'cancelled').length})
+          {activeOrdersCount > 0 ? `Заказы (${activeOrdersCount})` : 'Заказы'}
         </button>
         <button
           type="button"
@@ -550,17 +555,18 @@ export function AdminPage() {
                 </div>
                 <div className="form-field">
                   <div className="form-label">Категория</div>
-                  <select
-                    className="tg-input"
-                    value={dishCategoryId}
-                    onChange={(e) => setDishCategoryId(Number(e.target.value))}
-                  >
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
                     {categories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
+                      <button
+                        key={cat.id}
+                        type="button"
+                        className={`cat-tab ${dishCategoryId === cat.id ? 'active' : ''}`}
+                        onClick={() => setDishCategoryId(cat.id)}
+                      >
                         {cat.name}
-                      </option>
+                      </button>
                     ))}
-                  </select>
+                  </div>
                 </div>
                 <div className="form-field">
                   <div className="form-label">Ссылка на фото (https://)</div>

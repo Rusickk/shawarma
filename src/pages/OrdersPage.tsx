@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { PmrRubleIcon } from '../components/PmrRubleIcon';
 import { ErrorState } from '../components/StateViews';
+import { usePolling } from '../hooks/usePolling';
 import { fetchOrders } from '../lib/api';
 import { getStatusLabel } from '../lib/status';
 import type { ApiOrder } from '../types';
@@ -10,7 +11,13 @@ import type { ApiOrder } from '../types';
 function formatTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  const time = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  const date = d.toLocaleDateString('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+  return `${time} · ${date}`;
 }
 
 export function OrdersPage() {
@@ -19,22 +26,30 @@ export function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const res = await fetchOrders();
       setOrders(res.orders);
+      setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось загрузить заказы');
+      if (!silent) {
+        setError(err instanceof Error ? err.message : 'Не удалось загрузить заказы');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load]);
+
+  const hasActiveOrders = orders.some((o) => o.status !== 'done' && o.status !== 'cancelled');
+  usePolling(() => load(true), hasActiveOrders ? 10000 : null);
 
   return (
     <>

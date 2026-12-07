@@ -26,9 +26,14 @@ export function ItemPage() {
   if (!item) {
     return (
       <div className="empty-state">
-        Блюдо не найдено
-        <div style={{ marginTop: 12 }}>
-          <button type="button" className="tg-btn secondary" onClick={() => navigate('/')}>
+        <div>Блюдо не найдено</div>
+        <div style={{ marginTop: 16 }}>
+          <button
+            type="button"
+            className="tg-btn secondary"
+            style={{ width: 'auto', padding: '11px 22px', borderRadius: 999 }}
+            onClick={() => navigate('/')}
+          >
             Вернуться в меню
           </button>
         </div>

@@ -44,8 +44,9 @@ export function MenuPage() {
   }, [visibleItems, activeCategory]);
 
   const tgUser = getTelegramUser();
-  const displayName =
-    [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ').trim() || 'Гость';
+  const displayName = tgUser
+    ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ').trim()
+    : '';
   const initial = displayName.slice(0, 1).toUpperCase();
 
   return (
@@ -53,14 +54,16 @@ export function MenuPage() {
       <header className="topbar">
         <div className="topbar-greeting">
           <h1 className="topbar-title">{getGreeting()}</h1>
-          <div className="topbar-user">
-            {tgUser.photo_url ? (
-              <img src={tgUser.photo_url} alt={displayName} className="topbar-avatar" />
-            ) : (
-              <span className="topbar-avatar-fallback">{initial}</span>
-            )}
-            <span className="topbar-nick">{displayName}</span>
-          </div>
+          {tgUser && displayName && (
+            <div className="topbar-user">
+              {tgUser.photo_url ? (
+                <img src={tgUser.photo_url} alt={displayName} className="topbar-avatar" />
+              ) : (
+                <span className="topbar-avatar-fallback">{initial}</span>
+              )}
+              <span className="topbar-nick">{displayName}</span>
+            </div>
+          )}
         </div>
         <div className="topbar-actions">
           {!isTelegramEnv() && (

@@ -573,30 +573,31 @@ body {
   margin-top: -16px;
   padding: 0 8px 9px;
   display: flex;
-  flex-direction: row;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 4px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 3px;
   flex: 1;
 }
 
 .sauce-card-title {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
-  line-height: 1.15;
+  line-height: 1.18;
   color: var(--text);
-  min-width: 0;
-  word-break: break-word;
+  width: 100%;
+  overflow-wrap: break-word;
 }
 
 .sauce-card-price {
   flex-shrink: 0;
   color: var(--accent);
-  font-size: 16px;
+  font-size: 14px;
   font-style: italic;
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
 /* Quantity controls */
