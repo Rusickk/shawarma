@@ -200,6 +200,15 @@ function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+function getAdminIds(): number[] {
+  const rawAdmins = process.env.ADMIN_IDS ?? '';
+  if (!rawAdmins) return [];
+  return rawAdmins
+    .split(',')
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isInteger(n) && n > 0);
+}
+
 export async function notifyAdminsNewOrder(params: {
   orderId: number;
   customerName: string;
@@ -211,14 +220,8 @@ export async function notifyAdminsNewOrder(params: {
   items: Array<{ name: string; optionsText: string; qty: number }>;
 }): Promise<void> {
   const token = process.env.BOT_TOKEN;
-  const rawAdmins = process.env.ADMIN_IDS ?? '';
-  if (!token || !rawAdmins) return;
-
-  const adminIds = rawAdmins
-    .split(',')
-    .map((s) => Number(s.trim()))
-    .filter((n) => Number.isInteger(n) && n > 0);
-  if (adminIds.length === 0) return;
+  const adminIds = getAdminIds();
+  if (!token || adminIds.length === 0) return;
 
   const baseUrl = getAppBaseUrl();
   const itemsText = params.items
@@ -265,6 +268,52 @@ export async function notifyAdminsNewOrder(params: {
         body: JSON.stringify({
           chat_id: chatId,
           text: lines.join('\n'),
+          parse_mode: 'HTML',
+          reply_markup: replyMarkup,
+        }),
+        signal: AbortSignal.timeout(4000),
+      })
+    )
+  );
+}
+
+export async function notifyAdminsOrderCancelled(params: {
+  orderId: number;
+  customerName: string;
+  phone: string;
+  total: number;
+}): Promise<void> {
+  const token = process.env.BOT_TOKEN;
+  const adminIds = getAdminIds();
+  if (!token || adminIds.length === 0) return;
+
+  const baseUrl = getAppBaseUrl();
+  const text = [
+    `❌ <b>Заказ №${params.orderId} отменён клиентом</b>`,
+    '',
+    `👤 ${escapeHtml(params.customerName)} · ${escapeHtml(params.phone)}`,
+    `💰 Сумма: <b>${params.total} руб. ПМР</b>`,
+  ].join('\n');
+
+  const replyMarkup = {
+    inline_keyboard: [
+      [
+        {
+          text: 'Открыть панель оператора',
+          web_app: { url: `${baseUrl}/admin` },
+        },
+      ],
+    ],
+  };
+
+  await Promise.allSettled(
+    adminIds.map((chatId) =>
+      fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text,
           parse_mode: 'HTML',
           reply_markup: replyMarkup,
         }),

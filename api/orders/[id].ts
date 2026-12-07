@@ -1,5 +1,5 @@
 import { authenticate } from '../../server/auth.js';
-import { notifyOrderStatus } from '../../server/bot.js';
+import { notifyAdminsOrderCancelled, notifyOrderStatus } from '../../server/bot.js';
 import { sql } from '../../server/db.js';
 import { HttpError, parseJsonBody, parsePositiveIntId, withApi } from '../../server/http.js';
 
@@ -49,6 +49,9 @@ async function loadOrderWithItems(orderId: number) {
   return {
     ...order,
     tgUserId: Number(order.tgUserId),
+    customerName: String(order.customerName ?? ''),
+    phone: String(order.phone ?? ''),
+    total: Number(order.total ?? 0),
     status: String(order.status),
     deliveryType: String(order.deliveryType),
     items,
@@ -122,6 +125,13 @@ export const PATCH = withApi(async (req) => {
       set notify_error = ${notifyError}
       where id = ${orderId}
     `;
+  } else if (nextStatus === 'cancelled') {
+    await notifyAdminsOrderCancelled({
+      orderId,
+      customerName: String(existing.customerName),
+      phone: String(existing.phone),
+      total: Number(existing.total),
+    });
   }
 
   const updated = await loadOrderWithItems(orderId);
