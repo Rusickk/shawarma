@@ -27,6 +27,7 @@ export function MainButton({
     const mb = tg.MainButton;
     const handler = () => cbRef.current();
     mb.onClick(handler);
+    mb.show();
     return () => {
       mb.offClick(handler);
       mb.hideProgress();
@@ -37,17 +38,40 @@ export function MainButton({
   useEffect(() => {
     const tg = getTg();
     if (!inTg || !tg) return;
-    tg.MainButton.setParams({
+    const mb = tg.MainButton;
+    const isActive = !disabled && !loading;
+
+    mb.setParams({
       text: nativeText,
       is_visible: true,
-      is_active: !disabled && !loading,
+      is_active: isActive,
     });
+
+    if (tg.platform !== 'android') return;
+
+    // Telegram Android MainButton отстаёт на 1 событие web_app_setup_main_button,
+    // а telegram-web-app.js отбрасывает повторный вызов с тем же текстом.
+    // Невидимый \u200B через 60 мс гарантирует второе событие и мгновенный рендер.
+    const timer = window.setTimeout(() => {
+      mb.setParams({
+        text: `${nativeText}\u200B`,
+        is_visible: true,
+        is_active: isActive,
+      });
+    }, 60);
+
+    return () => window.clearTimeout(timer);
+  }, [inTg, nativeText, disabled, loading]);
+
+  useEffect(() => {
+    const tg = getTg();
+    if (!inTg || !tg) return;
     if (loading) {
       tg.MainButton.showProgress();
     } else {
       tg.MainButton.hideProgress();
     }
-  }, [inTg, nativeText, disabled, loading]);
+  }, [inTg, loading]);
 
   if (inTg) {
     return null;
