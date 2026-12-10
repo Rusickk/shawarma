@@ -1,4 +1,4 @@
-import { Eye, EyeSlash, PencilSimple, Receipt, Warning } from '@phosphor-icons/react';
+import { Eye, EyeSlash, PencilSimple, Receipt, UploadSimple, Warning } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PmrRubleIcon } from '../components/PmrRubleIcon';
@@ -15,6 +15,7 @@ import {
   patchCategory,
   patchMenuItem,
   patchOrderStatus,
+  uploadDishPhoto,
 } from '../lib/api';
 import { getNextStatus, getStatusLabel } from '../lib/status';
 import { hapticImpact, hapticSuccess, hapticWarning, showAppAlert, showAppConfirm } from '../lib/telegram';
@@ -65,7 +66,30 @@ export function AdminPage() {
   const [dishPrice, setDishPrice] = useState('65');
   const [dishCategoryId, setDishCategoryId] = useState<number>(0);
   const [dishImage, setDishImage] = useState('');
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [savingDish, setSavingDish] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  async function handlePhotoUpload(file: File | undefined) {
+    if (!file || uploadingPhoto) return;
+    if (file.size > 4 * 1024 * 1024) {
+      showAppAlert('Размер фото не должен превышать 4 МБ');
+      return;
+    }
+    setUploadingPhoto(true);
+    try {
+      const { url } = await uploadDishPhoto(file);
+      setDishImage(url);
+      hapticSuccess();
+    } catch (err) {
+      showAppAlert(err instanceof Error ? err.message : 'Не удалось загрузить фото');
+    } finally {
+      setUploadingPhoto(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  }
 
   const loadOrders = useCallback(
     async (silent = false) => {
@@ -569,10 +593,43 @@ export function AdminPage() {
                   </div>
                 </div>
                 <div className="form-field">
-                  <div className="form-label">Ссылка на фото (https://)</div>
+                  <div className="form-label">Фото блюда</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
+                    {dishImage.trim() && (
+                      <img
+                        src={dishImage.trim()}
+                        alt="Превью"
+                        className="cart-thumb"
+                      />
+                    )}
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/avif"
+                      style={{ display: 'none' }}
+                      onChange={(e) => void handlePhotoUpload(e.target.files?.[0])}
+                    />
+                    <button
+                      type="button"
+                      className="tg-btn secondary"
+                      style={{
+                        width: 'auto',
+                        padding: '9px 14px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                      disabled={uploadingPhoto}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <UploadSimple size={16} weight="bold" />
+                      {uploadingPhoto ? 'Загрузка…' : 'Загрузить файл'}
+                    </button>
+                  </div>
                   <input
                     className="tg-input"
-                    placeholder="https://..."
+                    style={{ marginTop: 8 }}
+                    placeholder="Или ссылка https://..."
                     value={dishImage}
                     onChange={(e) => setDishImage(e.target.value)}
                   />

@@ -1,31 +1,23 @@
 import type { SauceOption, SizeOption } from '../types';
-import classicImg from '../assets/shawarma/classic.webp';
-import cheeseImg from '../assets/shawarma/cheese.webp';
-import spicyImg from '../assets/shawarma/spicy.webp';
-import falafelImg from '../assets/shawarma/falafel.webp';
-import shavaColaImg from '../assets/drinks/shava-cola.webp';
-import ayranImg from '../assets/drinks/ayran.webp';
-import kompotImg from '../assets/drinks/kompot.webp';
-import kvasImg from '../assets/drinks/kvas.webp';
 import garlicSauceImg from '../assets/sauces/garlic.webp';
 import bbqSauceImg from '../assets/sauces/bbq.webp';
 import honeyMustardImg from '../assets/sauces/honey-mustard.webp';
 import burgerSauceImg from '../assets/sauces/burger.webp';
 
-export const LOCAL_IMAGES_BY_SLUG: Record<string, string> = {
-  classic: classicImg,
-  'cheese-shawarma': cheeseImg,
-  spicy: spicyImg,
-  falafel: falafelImg,
-  'shava-cola': shavaColaImg,
-  'ayran-morning': ayranImg,
-  'kompot-zina': kompotImg,
-  'kvas-dvor': kvasImg,
+const FALLBACK_IMAGES_BY_SLUG: Record<string, string> = {
+  classic: '/images/shawarma/classic.webp',
+  'cheese-shawarma': '/images/shawarma/cheese.webp',
+  spicy: '/images/shawarma/spicy.webp',
+  falafel: '/images/shawarma/falafel.webp',
+  'shava-cola': '/images/drinks/shava-cola.webp',
+  'ayran-morning': '/images/drinks/ayran.webp',
+  'kompot-zina': '/images/drinks/kompot.webp',
+  'kvas-dvor': '/images/drinks/kvas.webp',
 };
 
 export function resolveItemImage(slug: string | null, photoUrl: string): string {
   if (photoUrl && photoUrl.trim()) return photoUrl.trim();
-  if (slug && LOCAL_IMAGES_BY_SLUG[slug]) return LOCAL_IMAGES_BY_SLUG[slug];
+  if (slug && FALLBACK_IMAGES_BY_SLUG[slug]) return FALLBACK_IMAGES_BY_SLUG[slug];
   return '';
 }
 

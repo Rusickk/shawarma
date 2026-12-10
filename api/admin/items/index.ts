@@ -20,8 +20,8 @@ function validatePhotoUrl(raw: unknown): string {
   }
   const trimmed = raw.trim();
   if (trimmed === '') return '';
-  if (!/^https:\/\//i.test(trimmed)) {
-    throw new HttpError(400, 'Ссылка на фото должна начинаться с https://');
+  if (!/^(https:\/\/|\/images\/)/i.test(trimmed)) {
+    throw new HttpError(400, 'Ссылка на фото должна начинаться с https:// или /images/');
   }
   return trimmed;
 }

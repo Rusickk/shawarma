@@ -23,7 +23,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   if (auth) {
     headers.set('Authorization', auth);
   }
-  if (init?.body && !headers.has('Content-Type')) {
+  if (init?.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
@@ -135,5 +135,14 @@ export async function patchMenuItem(
   return apiFetch(`/api/admin/items/${id}`, {
     method: 'PATCH',
     body: JSON.stringify(payload),
+  });
+}
+
+export async function uploadDishPhoto(file: File): Promise<{ url: string }> {
+  const form = new FormData();
+  form.append('file', file);
+  return apiFetch('/api/admin/upload', {
+    method: 'POST',
+    body: form,
   });
 }
