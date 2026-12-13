@@ -10,18 +10,29 @@ export function LoadingScreen() {
   );
 }
 
+export function InlineLoader() {
+  return (
+    <div className="loading-inline" aria-busy="true" aria-label="Загрузка">
+      <div className="loading-pulse">
+        <ForkKnife size={38} weight="fill" />
+      </div>
+    </div>
+  );
+}
+
 export function MenuSkeleton() {
   return (
-    <div className="menu-grid" aria-busy="true" aria-label="Загрузка меню">
-      {[1, 2, 3, 4].map((n) => (
-        <div key={n} className="skeleton-card">
-          <div className="skeleton-media" />
-          <div className="skeleton-row">
-            <div className="skeleton-line w-60" />
-            <div className="skeleton-line w-25" />
-          </div>
-        </div>
-      ))}
+    <div aria-busy="true" aria-label="Загрузка меню">
+      <div className="cat-tabs">
+        <div className="skeleton-pill" style={{ width: 64 }} />
+        <div className="skeleton-pill" style={{ width: 96 }} />
+        <div className="skeleton-pill" style={{ width: 88 }} />
+      </div>
+      <div className="menu-grid">
+        {[1, 2, 3, 4].map((n) => (
+          <div key={n} className="skeleton-card" />
+        ))}
+      </div>
     </div>
   );
 }

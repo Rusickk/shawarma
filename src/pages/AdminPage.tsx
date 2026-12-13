@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PmrRubleIcon } from '../components/PmrRubleIcon';
 import { SmartImage } from '../components/SmartImage';
-import { ErrorState } from '../components/StateViews';
+import { ErrorState, InlineLoader } from '../components/StateViews';
 import { useStore } from '../context/StoreContext';
 import { resolveItemImage } from '../data/menu';
 import { usePolling } from '../hooks/usePolling';
@@ -327,7 +327,7 @@ export function AdminPage() {
           </div>
 
           {ordersLoading ? (
-            <div className="empty-state">Загрузка заказов…</div>
+            <InlineLoader />
           ) : ordersError ? (
             <ErrorState message={ordersError} onRetry={() => void loadOrders(false)} />
           ) : orders.length === 0 ? (
@@ -434,7 +434,7 @@ export function AdminPage() {
 
       {adminTab === 'menu' && (
         menuLoading ? (
-          <div className="empty-state">Загрузка меню…</div>
+          <InlineLoader />
         ) : (
           <>
             <div className="section-header">Категории</div>

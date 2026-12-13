@@ -779,72 +779,104 @@ body {
   color: var(--danger);
 }
 
-/* Order progress timeline */
+/* Order progress timeline (horizontal row) */
 .timeline {
-  display: flex;
-  flex-direction: column;
-  padding: 14px;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 18px 8px 14px;
+  gap: 4px;
+}
+
+.timeline-track {
+  position: absolute;
+  top: 34px;
+  left: 10%;
+  right: 10%;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--sep);
+  overflow: hidden;
+  z-index: 0;
+}
+
+.timeline-track-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .timeline-step {
-  display: flex;
-  align-items: center;
-  gap: 12px;
   position: relative;
-  padding-bottom: 16px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
   color: var(--hint);
-  font-size: 14px;
-}
-
-.timeline-step:last-child {
-  padding-bottom: 0;
-}
-
-.timeline-step:not(:last-child)::before {
-  content: "";
-  position: absolute;
-  left: 14px;
-  top: 30px;
-  bottom: 0;
-  width: 2px;
-  background: var(--sep);
-}
-
-.timeline-step.done:not(:last-child)::before {
-  background: var(--success);
+  min-width: 0;
 }
 
 .timeline-icon {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  background: var(--control-bg);
+  background: var(--surface);
   color: var(--hint);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  position: relative;
-  z-index: 1;
+  transition: color 0.22s ease 0.22s;
 }
 
-.timeline-step.done .timeline-icon {
-  background: rgba(48, 164, 108, 0.16);
-  color: var(--success);
-}
-
-.timeline-step.current .timeline-icon {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+.timeline-step.reached .timeline-icon {
   color: var(--accent);
+  animation: stepIconPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) 0.22s both;
 }
 
-.timeline-step.done .timeline-label,
-.timeline-step.current .timeline-label {
+.timeline-step:nth-child(2) .timeline-icon {
+  transition-delay: 0s;
+}
+
+.timeline-step:nth-child(2).reached .timeline-icon {
+  animation-delay: 0s;
+}
+
+@keyframes stepIconPop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.26);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.timeline-label {
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  font-weight: 500;
+  color: var(--hint);
+  max-width: 100%;
+  overflow-wrap: break-word;
+  transition: color 0.22s ease 0.22s;
+}
+
+.timeline-step:nth-child(2) .timeline-label {
+  transition-delay: 0s;
+}
+
+.timeline-step.reached .timeline-label {
   color: var(--text);
   font-weight: 600;
 }
 
-/* Loading splash screen */
+/* Loading splash & inline loader */
 .loading-screen {
   position: fixed;
   inset: 0;
@@ -853,6 +885,13 @@ body {
   align-items: center;
   justify-content: center;
   z-index: 50;
+}
+
+.loading-inline {
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .loading-pulse {
@@ -875,40 +914,24 @@ body {
 }
 
 /* Loading skeletons */
-.skeleton-card {
-  background: var(--surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 18px;
-  overflow: hidden;
-}
-
-.skeleton-media {
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  background: linear-gradient(110deg, var(--surface-alt) 25%, var(--control-bg) 50%, var(--surface-alt) 75%);
+.skeleton-pill {
+  height: 36px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: linear-gradient(110deg, var(--surface) 25%, var(--control-bg) 50%, var(--surface) 75%);
   background-size: 200% 100%;
-  animation: imgShimmer 1.2s linear infinite;
+  border: 1px solid var(--border-subtle);
+  animation: imgShimmer 1.25s linear infinite;
 }
 
-.skeleton-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 12px;
-  gap: 8px;
-}
-
-.skeleton-line {
-  height: 14px;
-  border-radius: 6px;
-  background: var(--surface-alt);
-}
-
-.skeleton-line.w-60 {
-  width: 60%;
-}
-
-.skeleton-line.w-25 {
-  width: 25%;
+.skeleton-card {
+  width: 100%;
+  aspect-ratio: 1 / 1.05;
+  border-radius: 18px;
+  border: 1px solid var(--border-subtle);
+  background: linear-gradient(110deg, var(--surface) 25%, var(--control-bg) 50%, var(--surface) 75%);
+  background-size: 200% 100%;
+  animation: imgShimmer 1.25s linear infinite;
 }
 
 /* Admin action row */

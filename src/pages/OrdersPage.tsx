@@ -2,7 +2,7 @@ import { Receipt } from '@phosphor-icons/react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { PmrRubleIcon } from '../components/PmrRubleIcon';
-import { ErrorState } from '../components/StateViews';
+import { ErrorState, InlineLoader } from '../components/StateViews';
 import { usePolling } from '../hooks/usePolling';
 import { fetchOrders } from '../lib/api';
 import { getStatusLabel } from '../lib/status';
@@ -58,7 +58,7 @@ export function OrdersPage() {
       </header>
 
       {loading ? (
-        <div className="empty-state">Загрузка заказов…</div>
+        <InlineLoader />
       ) : error ? (
         <ErrorState message={error} onRetry={() => void load()} />
       ) : orders.length === 0 ? (

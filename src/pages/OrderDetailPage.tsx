@@ -2,7 +2,7 @@ import { CheckCircle, Clock, Fire, Moped, Package, ShoppingBag } from '@phosphor
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { PmrRubleIcon } from '../components/PmrRubleIcon';
-import { ErrorState } from '../components/StateViews';
+import { ErrorState, InlineLoader } from '../components/StateViews';
 import { useBackButton } from '../hooks/useBackButton';
 import { usePolling } from '../hooks/usePolling';
 import { fetchOrderById, patchOrderStatus } from '../lib/api';
@@ -14,19 +14,19 @@ function renderStepIcon(status: OrderStatus, deliveryType: DeliveryType, active:
   const weight = active ? 'fill' : 'regular';
   switch (status) {
     case 'new':
-      return <Clock size={16} weight={weight} />;
+      return <Clock size={24} weight={weight} />;
     case 'accepted':
-      return <CheckCircle size={16} weight={weight} />;
+      return <CheckCircle size={24} weight={weight} />;
     case 'cooking':
-      return <Fire size={16} weight={weight} />;
+      return <Fire size={24} weight={weight} />;
     case 'delivering':
       return deliveryType === 'pickup' ? (
-        <ShoppingBag size={16} weight={weight} />
+        <ShoppingBag size={24} weight={weight} />
       ) : (
-        <Moped size={16} weight={weight} />
+        <Moped size={24} weight={weight} />
       );
     default:
-      return <Package size={16} weight={weight} />;
+      return <Package size={24} weight={weight} />;
   }
 }
 
@@ -40,6 +40,30 @@ export function OrderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [animatedStep, setAnimatedStep] = useState<number>(0);
+
+  useEffect(() => {
+    setAnimatedStep(0);
+  }, [orderId]);
+
+  const targetStepIdx = order ? STATUS_FLOW.indexOf(order.status) : -1;
+
+  useEffect(() => {
+    if (targetStepIdx < 0) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setAnimatedStep(targetStepIdx);
+      return;
+    }
+    if (animatedStep >= targetStepIdx) {
+      if (animatedStep > targetStepIdx) setAnimatedStep(targetStepIdx);
+      return;
+    }
+    const delay = animatedStep === 0 ? 150 : 320;
+    const timer = window.setTimeout(() => {
+      setAnimatedStep((prev) => Math.min(prev + 1, targetStepIdx));
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [animatedStep, targetStepIdx]);
 
   const loadOrder = useCallback(
     async (silent = false) => {
@@ -91,7 +115,7 @@ export function OrderDetailPage() {
   }
 
   if (loading) {
-    return <div className="empty-state">Загрузка заказа…</div>;
+    return <InlineLoader />;
   }
 
   if (error || !order) {
@@ -112,7 +136,7 @@ export function OrderDetailPage() {
     );
   }
 
-  const currentStepIdx = STATUS_FLOW.indexOf(order.status);
+  const visibleStepIdx = targetStepIdx < 0 ? -1 : Math.min(animatedStep, targetStepIdx);
 
   return (
     <>
@@ -146,18 +170,30 @@ export function OrderDetailPage() {
           <div className="section-header">Статус</div>
           <div className="tg-group">
             <div className="timeline">
+              <div className="timeline-track" aria-hidden="true">
+                <div
+                  className="timeline-track-fill"
+                  style={{
+                    width: `${
+                      visibleStepIdx <= 0
+                        ? 0
+                        : (visibleStepIdx / (STATUS_FLOW.length - 1)) * 100
+                    }%`,
+                  }}
+                />
+              </div>
               {STATUS_FLOW.map((st, idx) => {
-                const isDone = idx < currentStepIdx;
-                const isCurrent = idx === currentStepIdx;
-                const stateClass = isDone ? 'done' : isCurrent ? 'current' : '';
+                const isReached = idx <= visibleStepIdx;
+                const shortLabel =
+                  st === 'delivering' && order.deliveryType === 'pickup'
+                    ? 'Готов'
+                    : getStatusLabel(st, order.deliveryType);
                 return (
-                  <div key={st} className={`timeline-step ${stateClass}`}>
+                  <div key={st} className={`timeline-step ${isReached ? 'reached' : ''}`}>
                     <div className="timeline-icon">
-                      {renderStepIcon(st, order.deliveryType, isDone || isCurrent)}
+                      {renderStepIcon(st, order.deliveryType, isReached)}
                     </div>
-                    <span className="timeline-label">
-                      {getStatusLabel(st, order.deliveryType)}
-                    </span>
+                    <span className="timeline-label">{shortLabel}</span>
                   </div>
                 );
               })}
