@@ -9,9 +9,11 @@ import { createOrder } from '../lib/api';
 import {
   canRequestContact,
   hapticSuccess,
+  hapticWarning,
   requestTgContact,
   requestTgWriteAccess,
   showAppAlert,
+  showAppConfirm,
 } from '../lib/telegram';
 import type { DeliveryType } from '../types';
 
@@ -102,10 +104,23 @@ export function CartPage() {
     }
   }
 
+  async function handleClearCart() {
+    if (cart.length === 0) return;
+    const confirmed = await showAppConfirm('Очистить корзину?');
+    if (!confirmed) return;
+    clearCart();
+    hapticWarning();
+  }
+
   return (
     <>
       <header className="topbar">
         <h1 className="topbar-title">Корзина</h1>
+        {cart.length > 0 && (
+          <button type="button" className="inline-btn" onClick={() => void handleClearCart()}>
+            Очистить
+          </button>
+        )}
       </header>
 
       {cart.length === 0 ? (
@@ -127,7 +142,11 @@ export function CartPage() {
         <>
           <div className="tg-group">
             {cart.map((c) => (
-              <div key={c.key} className="tg-cell">
+              <div
+                key={c.key}
+                className="tg-cell"
+                style={!c.item.isAvailable ? { opacity: 0.65 } : undefined}
+              >
                 <SmartImage src={c.item.image} alt={c.item.name} className="cart-thumb" />
                 <div className="tg-cell-main">
                   <div className="tg-cell-title">
@@ -140,6 +159,11 @@ export function CartPage() {
                       {c.unitPrice * c.quantity}
                       <PmrRubleIcon />
                     </span>
+                    {!c.item.isAvailable && (
+                      <span style={{ color: 'var(--danger)', fontWeight: 600 }}>
+                        {' · '}Закончилось
+                      </span>
+                    )}
                   </div>
                 </div>
                 <div className="tg-cell-right">

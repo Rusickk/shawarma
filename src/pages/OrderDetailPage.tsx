@@ -3,11 +3,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { PmrRubleIcon } from '../components/PmrRubleIcon';
 import { ErrorState, InlineLoader } from '../components/StateViews';
+import { useStore } from '../context/StoreContext';
+import { SAUCES, SIZES } from '../data/menu';
 import { useBackButton } from '../hooks/useBackButton';
 import { usePolling } from '../hooks/usePolling';
 import { fetchOrderById, patchOrderStatus } from '../lib/api';
 import { getStatusLabel, STATUS_FLOW } from '../lib/status';
-import { hapticWarning, showAppAlert, showAppConfirm } from '../lib/telegram';
+import { hapticSuccess, hapticWarning, showAppAlert, showAppConfirm } from '../lib/telegram';
 import type { ApiOrder, DeliveryType, OrderStatus } from '../types';
 
 function renderStepIcon(status: OrderStatus, deliveryType: DeliveryType, active: boolean) {
@@ -33,6 +35,7 @@ function renderStepIcon(status: OrderStatus, deliveryType: DeliveryType, active:
 export function OrderDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { menu, addToCart } = useStore();
   const { showBrowserBack, goBack } = useBackButton('/orders');
 
   const orderId = Number(id);
@@ -97,6 +100,34 @@ export function OrderDetailPage() {
 
   const shouldPoll = Boolean(order && order.status !== 'done' && order.status !== 'cancelled');
   usePolling(() => loadOrder(true), shouldPoll ? 5000 : null);
+
+  function handleRepeatOrder() {
+    if (!order) return;
+    let added = 0;
+    for (const oi of order.items) {
+      if (!oi.itemId) continue;
+      const menuItem = menu.find((m) => m.id === oi.itemId && !m.isHidden && m.isAvailable);
+      if (!menuItem) continue;
+
+      const optText = oi.optionsText || '';
+      const matchedSize =
+        SIZES.find((s) => s.id !== 'std' && optText.includes(s.label)) ?? SIZES[0];
+      const matchedSauces = SAUCES.filter((s) => optText.includes(s.label)).map((s) => s.id);
+
+      for (let i = 0; i < oi.qty; i += 1) {
+        addToCart(menuItem.id, matchedSize.id, matchedSauces);
+      }
+      added += 1;
+    }
+
+    if (added === 0) {
+      showAppAlert('Блюда из этого заказа сейчас недоступны');
+      return;
+    }
+
+    hapticSuccess();
+    navigate('/cart');
+  }
 
   async function handleCancel() {
     if (!order || cancelling) return;
@@ -270,6 +301,18 @@ export function OrderDetailPage() {
             onClick={handleCancel}
           >
             {cancelling ? 'Отмена…' : 'Отменить заказ'}
+          </button>
+        </div>
+      )}
+
+      {(order.status === 'done' || order.status === 'cancelled') && (
+        <div style={{ padding: '4px 16px 16px' }}>
+          <button
+            type="button"
+            className="tg-btn secondary"
+            onClick={handleRepeatOrder}
+          >
+            Повторить заказ
           </button>
         </div>
       )}
