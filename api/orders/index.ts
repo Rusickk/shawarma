@@ -171,6 +171,9 @@ export const POST = withApi(async (req) => {
   if (deliveryType === 'delivery' && address.length < 5) {
     throw new HttpError(400, 'Укажите адрес доставки (от 5 символов)');
   }
+  if (address.length > 300) {
+    throw new HttpError(400, 'Адрес не должен превышать 300 символов');
+  }
 
   const rawPhone = typeof body.phone === 'string' ? body.phone : '';
   const phone = rawPhone.replace(/[^\d+]/g, '');
@@ -181,6 +184,20 @@ export const POST = withApi(async (req) => {
   const comment = typeof body.comment === 'string' ? body.comment.trim() : '';
   if (comment.length > 500) {
     throw new HttpError(400, 'Комментарий не должен превышать 500 символов');
+  }
+
+  const [limits] = await sql`
+    select
+      count(*) filter (where status not in ('done', 'cancelled'))::int as "activeCount",
+      count(*) filter (where created_at > now() - interval '15 seconds')::int as "recentCount"
+    from orders
+    where tg_user_id = ${user.id}
+  `;
+  if (Number(limits?.recentCount ?? 0) > 0) {
+    throw new HttpError(429, 'Слишком частые заказы — подождите 15 секунд');
+  }
+  if (Number(limits?.activeCount ?? 0) >= 5) {
+    throw new HttpError(429, 'У вас уже есть 5 активных заказов. Дождитесь их выполнения');
   }
 
   const parsedItems = body.items.map((it) => {
